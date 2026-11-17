@@ -7,6 +7,7 @@
 #include "CampusGameMode.generated.h"
 
 class AStaticMeshActor;
+class UCampusData;
 
 /**
  *  Concrete entry point for the C++-only room.
@@ -29,6 +30,12 @@ public:
 	/** Room size in Unreal units (cm). 40 m x 40 m, walls 3 m high. */
 	static constexpr float RoomHalfSize = 2000.f;
 	static constexpr float WallHeight = 300.f;
+
+	/** Design data (CSVs) loaded at InitGame; null tables mean the CSV was missing. */
+	UPROPERTY()
+	TObjectPtr<UCampusData> Data;
+
+	UCampusData* GetData() const { return Data; }
 
 private:
 	/** Spawns one cube from /Engine/BasicShapes, scaled in cm. */

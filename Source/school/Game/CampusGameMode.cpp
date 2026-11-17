@@ -7,6 +7,7 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
+#include "Game/CampusData.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerStart.h"
 #include "Misc/CommandLine.h"
@@ -118,6 +119,11 @@ void ACampusGameMode::InitGame(const FString& MapName, const FString& Options, F
 
 	UE_LOG(Logschool, Log, TEXT("CAMPUS sala: %d atores montados (piso, 4 paredes, luz, PlayerStart) no mapa %s em %s"),
 		Spawned, *MapName, *World->GetName());
+
+	// Design data: the lesson and the circuit bench read these tables instead of imported assets.
+	Data = NewObject<UCampusData>(this);
+	Data->LoadFromProject();
+	Data->LogSample();
 
 	// Self-test: `-campusroomshot` asks the engine for a screenshot six seconds in, once the viewport exists.
 	// PrintWindow/CopyFromScreen on this GPU window returns black, so the engine takes the picture itself.
