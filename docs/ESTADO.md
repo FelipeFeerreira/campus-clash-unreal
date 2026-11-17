@@ -63,6 +63,6 @@ Medido em 17/11/2026, `main` em `880f31a`, arvore limpa antes da rodada. A sala 
 
 ## Proximo passo
 
-Arcade poe a bancada `ACircuitWorkbench` na sala (com as 5 pecas do CSV), liga a aula ao `UStudentProgress` visivel no HUD e escreve o HUD em Canvas com titulo/teclas/nota. Depois Felipe joga e decide os itens 1, 2 e 4. Se o `Entry` tiver GameMode proprio, a saida e `?game=/Script/school.CampusGameMode`, sem tocar em Content.
+O jogador ja abre a bancada: `ACampusPlayerController` (concreto) da HUD e teclas ao `E`/`Esc`, e `-campusinput` prova a cadeia (`depois do E cursor=sim movimento_ignorado=sim`). Falta luz/material da bancada (sai preta porque `M_CircuitTint` nao existe), o corpo do jogador, o clique do mouse dentro do painel e decidir se a aula continua abrindo sozinha 1 s depois de entrar. Depois Felipe joga e decide os itens 1, 2 e 4. Se o `Entry` tiver GameMode proprio, a saida e `?game=/Script/school.CampusGameMode`, sem tocar em Content.
 
 Nota de execucao: rodar o editor em `-game` pela linha de comando exige os diretorios `Binaries/Win64` dos plugins (`EnhancedInput`, `StateTree`, `GameplayStateTree`, `Niagara`) no `PATH`; sem isso o Windows devolve erro 126 ao carregar `UnrealEditor-school.dll`. Isso nao aparece ao abrir pelo launcher.
