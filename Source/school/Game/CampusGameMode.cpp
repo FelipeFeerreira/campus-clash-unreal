@@ -12,8 +12,12 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Game/CampusData.h"
+#include "Game/CampusPlayerController.h"
+#include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerInput.h"
 #include "GameFramework/PlayerStart.h"
+#include "InputCoreTypes.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "TimerManager.h"
@@ -27,8 +31,9 @@ namespace
 
 ACampusGameMode::ACampusGameMode()
 {
-	// AGameModeBase already defaults to ADefaultPawn and APlayerController, which are the only
-	// concrete classes that exist here: AschoolCharacter and AschoolPlayerController are abstract.
+	// AschoolPlayerController is abstract, so it could not be spawned at all: this concrete
+	// subclass brings its circuit input (E/G/Esc) and circuit HUD into the room.
+	PlayerControllerClass = ACampusPlayerController::StaticClass();
 	PrimaryActorTick.bCanEverTick = false;
 }
 
@@ -145,6 +150,12 @@ void ACampusGameMode::InitGame(const FString& MapName, const FString& Options, F
 	{
 		Classroom->QuestionTable = Data->Questions;
 		Classroom->BoardTable = Data->Boards;
+		if (FParse::Param(FCommandLine::Get(), TEXT("campusinput")))
+		{
+			// The input self-test needs the bench, not the lesson: keep the classroom UI from
+			// opening over the room and swallowing the E key.
+			Classroom->StartDelay = 600.f;
+		}
 		UE_LOG(Logschool, Log, TEXT("CAMPUS aula: professor em (%.0f, %.0f), perguntas=%d quadros=%d"), Classroom->GetActorLocation().X, Classroom->GetActorLocation().Y,
 			UCampusData::RowCount(Data->Questions), UCampusData::RowCount(Data->Boards));
 	}
@@ -176,6 +187,16 @@ void ACampusGameMode::InitGame(const FString& MapName, const FString& Options, F
 		{
 			RunCircuitSelfTest();
 		}), 1.f, false);
+	}
+	// Self-test: `-campusinput` presses E, then Esc, through the real input stack, to prove the
+	// concrete player controller reaches the bench without a human at the keyboard.
+	if (FParse::Param(FCommandLine::Get(), TEXT("campusinput")))
+	{
+		FTimerHandle InputTimer;
+		World->GetTimerManager().SetTimer(InputTimer, FTimerDelegate::CreateWeakLambda(this, [this]()
+		{
+			RunInputSelfTest();
+		}), 2.f, false);
 	}
 	// Self-test: `-campusroomshot` asks the engine for a screenshot six seconds in, once the viewport exists.
 	// PrintWindow/CopyFromScreen on this GPU window returns black, so the engine takes the picture itself.
@@ -257,4 +278,74 @@ void ACampusGameMode::RunCircuitSelfTest()
 		Controller->GetPawn()->SetActorLocation(Bench->GetActorLocation() - FVector(0.f, 480.f, -60.f));
 		Controller->SetControlRotation(FRotator(-16.f, 90.f, 0.f));
 	}
+}
+
+void ACampusGameMode::RunInputSelfTest()
+{
+	UWorld* World = GetWorld();
+	APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
+	ACircuitWorkbench* Bench = Workbench;
+	if (!PC || !Bench)
+	{
+		UE_LOG(Logschool, Error, TEXT("CAMPUS entrada teste: sem PlayerController ou bancada"));
+		return;
+	}
+
+	UE_LOG(Logschool, Log, TEXT("CAMPUS entrada teste: controller=%s pawn=%s"), *PC->GetClass()->GetName(),
+		PC->GetPawn() ? *PC->GetPawn()->GetClass()->GetName() : TEXT("nenhum"));
+
+	// Two metres in front of the bench, looking at it; the interaction radius is 2,9 m.
+	if (APawn* PawnActor = PC->GetPawn())
+	{
+		PawnActor->SetActorLocation(Bench->GetActorLocation() - FVector(0.f, 200.f, -60.f));
+		PC->SetControlRotation(FRotator(-10.f, 90.f, 0.f));
+	}
+
+	// Real key events, so the test covers the binding in AschoolPlayerController and not just the call.
+	// The press is handled on the next tick of the input stack, so the state is read back a second later.
+	PC->InputKey(FInputKeyParams(EKeys::E, IE_Pressed, 1.0, false));
+
+	FTimerHandle OpenedTimer;
+	World->GetTimerManager().SetTimer(OpenedTimer, FTimerDelegate::CreateWeakLambda(this, [this]()
+	{
+		UWorld* TimerWorld = GetWorld();
+		APlayerController* TimerPC = TimerWorld ? TimerWorld->GetFirstPlayerController() : nullptr;
+		if (!TimerPC)
+		{
+			UE_LOG(Logschool, Error, TEXT("CAMPUS entrada teste: sem PlayerController depois do E"));
+			return;
+		}
+		UE_LOG(Logschool, Log, TEXT("CAMPUS entrada teste: depois do E cursor=%s movimento_ignorado=%s"),
+			TimerPC->bShowMouseCursor ? TEXT("sim") : TEXT("nao"),
+			TimerPC->IsMoveInputIgnored() ? TEXT("sim") : TEXT("nao"));
+
+		// The panel stays open for ten seconds so the window can be photographed, then Esc closes it.
+		FTimerHandle CloseTimer;
+		TimerWorld->GetTimerManager().SetTimer(CloseTimer, FTimerDelegate::CreateWeakLambda(this, [this]()
+		{
+			UWorld* CloseWorld = GetWorld();
+			APlayerController* ClosePC = CloseWorld ? CloseWorld->GetFirstPlayerController() : nullptr;
+			if (!ClosePC)
+			{
+				UE_LOG(Logschool, Error, TEXT("CAMPUS entrada teste: sem PlayerController ao fechar"));
+				return;
+			}
+			ClosePC->InputKey(FInputKeyParams(EKeys::Escape, IE_Pressed, 1.0, false));
+
+			FTimerHandle ClosedTimer;
+			CloseWorld->GetTimerManager().SetTimer(ClosedTimer, FTimerDelegate::CreateWeakLambda(this, [this]()
+			{
+				UWorld* ClosedWorld = GetWorld();
+				APlayerController* ClosedPC = ClosedWorld ? ClosedWorld->GetFirstPlayerController() : nullptr;
+				if (!ClosedPC)
+				{
+					UE_LOG(Logschool, Error, TEXT("CAMPUS entrada teste: sem PlayerController depois do Esc"));
+					return;
+				}
+				UE_LOG(Logschool, Log, TEXT("CAMPUS entrada teste: depois do Esc cursor=%s movimento_ignorado=%s"),
+					ClosedPC->bShowMouseCursor ? TEXT("sim") : TEXT("nao"),
+					ClosedPC->IsMoveInputIgnored() ? TEXT("sim") : TEXT("nao"));
+			}), 1.f, false);
+		}), 10.f, false);
+	}), 1.f, false);
 }

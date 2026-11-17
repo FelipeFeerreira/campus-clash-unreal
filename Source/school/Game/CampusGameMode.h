@@ -48,4 +48,7 @@ private:
 
 	/** Self-test `-campuscircuit`: assembles 10 V + 9 ohm + bulb and runs the bench test. */
 	void RunCircuitSelfTest();
+
+	/** Self-test `-campusinput`: stands in front of the bench and presses E/G/Esc through the input stack. */
+	void RunInputSelfTest();
 };
