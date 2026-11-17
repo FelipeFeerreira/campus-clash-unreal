@@ -36,14 +36,14 @@ To experiment with these modules, use an appropriately licensed Unreal installat
 
 ## Verification
 
-Source organization and publication contents were reviewed. This extracted repository was not compiled or play-tested. Automated tests in the source need the full Unreal project context. See [verification notes](docs/PORTFOLIO_VALIDATION.md).
+The `school` module compiles against Unreal Engine 5.8 (`schoolEditor Win64 Development`, exit code 0, 2026-11-17) using the `CampusClash.uproject` added for that check; no map, Blueprint or play session exists here, so the game itself was not play-tested. Automated tests in the source still need the full Unreal project context. The Epic-template/file split is listed in [docs/TEMPLATE_BOUNDARY.md](docs/TEMPLATE_BOUNDARY.md). See [verification notes](docs/PORTFOLIO_VALIDATION.md).
 
 ---
 
 ## What I would do next
 
 - Capture editor and gameplay screenshots that show which systems are original code.
-- Document the Epic template boundaries file by file so the split is unambiguous.
+- Document the Epic template boundaries file by file so the split is unambiguous. (Done: `docs/TEMPLATE_BOUNDARY.md`.)
 - Turn the circuits/calculus hooks into a small standalone Unreal module.
 
 ## License
