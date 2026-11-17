@@ -3,11 +3,14 @@
 #include "Game/CampusGameMode.h"
 
 #include "Calculus/CalculusClassroom.h"
+#include "Circuit/CircuitActors.h"
+#include "Circuit/CircuitManager.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "Game/CampusData.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerStart.h"
@@ -150,6 +153,30 @@ void ACampusGameMode::InitGame(const FString& MapName, const FString& Options, F
 		UE_LOG(Logschool, Error, TEXT("CAMPUS aula: ACalculusClassroom nao nasceu"));
 	}
 
+	// Circuit bench on the left, across from the desk, with its parts taken from the CSV catalog
+	// instead of the built-in fallback. Its front (label and loose parts) faces -Y, the door side.
+	FActorSpawnParameters BenchParams;
+	BenchParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	if (ACircuitWorkbench* Bench = World->SpawnActor<ACircuitWorkbench>(ACircuitWorkbench::StaticClass(), FVector(-700.f, 900.f, 0.f), FRotator::ZeroRotator, BenchParams))
+	{
+		Workbench = Bench;
+		Bench->ComponentCatalog = Data->Components;
+		UE_LOG(Logschool, Log, TEXT("CAMPUS bancada: em (%.0f, %.0f), catalogo=%d pecas"),
+			Bench->GetActorLocation().X, Bench->GetActorLocation().Y, UCampusData::RowCount(Data->Components));
+	}
+	else
+	{
+		UE_LOG(Logschool, Error, TEXT("CAMPUS bancada: ACircuitWorkbench nao nasceu"));
+	}
+
+	if (FParse::Param(FCommandLine::Get(), TEXT("campuscircuit")))
+	{
+		FTimerHandle CircuitTimer;
+		World->GetTimerManager().SetTimer(CircuitTimer, FTimerDelegate::CreateWeakLambda(this, [this]()
+		{
+			RunCircuitSelfTest();
+		}), 1.f, false);
+	}
 	// Self-test: `-campusroomshot` asks the engine for a screenshot six seconds in, once the viewport exists.
 	// PrintWindow/CopyFromScreen on this GPU window returns black, so the engine takes the picture itself.
 	if (FParse::Param(FCommandLine::Get(), TEXT("campusroomshot")))
@@ -167,5 +194,67 @@ void ACampusGameMode::InitGame(const FString& MapName, const FString& Options, F
 			Controller->ConsoleCommand(TEXT("HighResShot 1280x720"), false);
 			UE_LOG(Logschool, Log, TEXT("CAMPUS sala: print HighResShot 1280x720 pedido em %s"), *TimerWorld->GetName());
 		}), 6.f, false);
+	}
+}
+
+void ACampusGameMode::RunCircuitSelfTest()
+{
+	ACircuitWorkbench* Bench = Workbench;
+	if (!Bench)
+	{
+		for (TActorIterator<ACircuitWorkbench> It(GetWorld()); It; ++It)
+		{
+			Bench = *It;
+			break;
+		}
+	}
+
+	if (!Bench || !Bench->Circuit)
+	{
+		UE_LOG(Logschool, Error, TEXT("CAMPUS circuito teste: bancada ausente"));
+		return;
+	}
+
+	Bench->InitializeLesson();
+
+	AComponentBox* Source = nullptr;
+	AComponentBox* Resistor = nullptr;
+	AComponentBox* Bulb = nullptr;
+	for (AComponentBox* Part : Bench->Components)
+	{
+		if (!Part)
+		{
+			continue;
+		}
+		if (Part->Data.Type == ECircuitPartType::PowerSource && !Source) Source = Part;
+		if (Part->Data.Type == ECircuitPartType::Resistor && Part->Data.Resistance == 9.f) Resistor = Part;
+		if (Part->Data.Type == ECircuitPartType::Bulb && !Bulb) Bulb = Part;
+	}
+
+	UE_LOG(Logschool, Log, TEXT("CAMPUS circuito teste: pecas=%d fonte=%s resistor=%s lampada=%s"),
+		Bench->Components.Num(), Source ? TEXT("sim") : TEXT("nao"), Resistor ? TEXT("sim") : TEXT("nao"), Bulb ? TEXT("sim") : TEXT("nao"));
+
+	const bool bPlaced = Bench->AddComponentToSlot(Source, TEXT("Source"))
+		&& Bench->AddComponentToSlot(Resistor, TEXT("Resistor"))
+		&& Bench->AddComponentToSlot(Bulb, TEXT("Bulb"));
+	if (!bPlaced)
+	{
+		UE_LOG(Logschool, Error, TEXT("CAMPUS circuito teste: nao encaixou as 3 pecas"));
+		return;
+	}
+
+	Bench->RunTest();
+	const FCircuitResult& Result = Bench->Circuit->LastResult;
+	UE_LOG(Logschool, Log, TEXT("CAMPUS circuito teste: V=%.2f R=%.2f I=%.3f nota=%.0f fase=%d aprovado=%s"),
+		Result.Voltage, Result.Resistance, Result.Current, Result.Grade, int32(Bench->Circuit->Phase),
+		Result.bPassed ? TEXT("sim") : TEXT("nao"));
+
+	// Put the pawn in front of the bench so `-campusroomshot` photographs the assembled circuit
+	// instead of the empty room wall.
+	APlayerController* Controller = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+	if (Controller && Controller->GetPawn())
+	{
+		Controller->GetPawn()->SetActorLocation(Bench->GetActorLocation() - FVector(0.f, 480.f, -60.f));
+		Controller->SetControlRotation(FRotator(-16.f, 90.f, 0.f));
 	}
 }

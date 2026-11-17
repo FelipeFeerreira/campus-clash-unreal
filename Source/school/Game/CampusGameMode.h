@@ -6,6 +6,7 @@
 #include "GameFramework/GameModeBase.h"
 #include "CampusGameMode.generated.h"
 
+class ACircuitWorkbench;
 class AStaticMeshActor;
 class UCampusData;
 
@@ -37,7 +38,14 @@ public:
 
 	UCampusData* GetData() const { return Data; }
 
+	/** Circuit bench in the room; its parts come from the CSV catalog. Null if spawn failed. */
+	UPROPERTY()
+	TObjectPtr<ACircuitWorkbench> Workbench;
+
 private:
 	/** Spawns one cube from /Engine/BasicShapes, scaled in cm. */
 	AStaticMeshActor* SpawnCube(const FVector& Location, const FVector& SizeCm);
+
+	/** Self-test `-campuscircuit`: assembles 10 V + 9 ohm + bulb and runs the bench test. */
+	void RunCircuitSelfTest();
 };
