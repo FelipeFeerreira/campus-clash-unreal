@@ -2,6 +2,7 @@
 
 #include "Game/CampusGameMode.h"
 
+#include "Calculus/CalculusClassroom.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/StaticMesh.h"
@@ -112,7 +113,15 @@ void ACampusGameMode::InitGame(const FString& MapName, const FString& Options, F
 	// Spawn point above the floor centre; the pawn itself is spawned by the engine after InitGame.
 	FActorSpawnParameters StartParams;
 	StartParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	if (World->SpawnActor<APlayerStart>(APlayerStart::StaticClass(), FVector(0.f, 0.f, 120.f), FRotator(0.f, -90.f, 0.f), StartParams))
+	if (World->SpawnActor<APlayerStart>(APlayerStart::StaticClass(), FVector(0.f, 0.f, 120.f), FRotator(0.f, 90.f, 0.f), StartParams))
+	{
+		++Spawned;
+	}
+
+	// Room layout: the pawn faces +Y, where the desk and the calculus classroom are.
+
+	// Desk in front of the classroom, so the room has something to walk up to.
+	if (SpawnCube(FVector(0.f, 1500.f, 45.f), FVector(320.f, 80.f, 90.f)))
 	{
 		++Spawned;
 	}
@@ -124,6 +133,22 @@ void ACampusGameMode::InitGame(const FString& MapName, const FString& Options, F
 	Data = NewObject<UCampusData>(this);
 	Data->LoadFromProject();
 	Data->LogSample();
+
+	// Calculus lesson, fed straight from the CSV tables. InitGame runs before BeginPlay, so the
+	// tables are already set when the classroom loads its content.
+	FActorSpawnParameters ClassParams;
+	ClassParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	if (ACalculusClassroom* Classroom = World->SpawnActor<ACalculusClassroom>(ACalculusClassroom::StaticClass(), FVector(0.f, 1700.f, 0.f), FRotator(0.f, -90.f, 0.f), ClassParams))
+	{
+		Classroom->QuestionTable = Data->Questions;
+		Classroom->BoardTable = Data->Boards;
+		UE_LOG(Logschool, Log, TEXT("CAMPUS aula: professor em (%.0f, %.0f), perguntas=%d quadros=%d"), Classroom->GetActorLocation().X, Classroom->GetActorLocation().Y,
+			UCampusData::RowCount(Data->Questions), UCampusData::RowCount(Data->Boards));
+	}
+	else
+	{
+		UE_LOG(Logschool, Error, TEXT("CAMPUS aula: ACalculusClassroom nao nasceu"));
+	}
 
 	// Self-test: `-campusroomshot` asks the engine for a screenshot six seconds in, once the viewport exists.
 	// PrintWindow/CopyFromScreen on this GPU window returns black, so the engine takes the picture itself.

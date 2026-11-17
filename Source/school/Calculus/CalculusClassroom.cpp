@@ -9,8 +9,12 @@
 #include "Engine/SkeletalMesh.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
+#include "Misc/CommandLine.h"
+#include "Misc/PackageName.h"
+#include "Misc/Parse.h"
 #include "TimerManager.h"
 #include "UObject/ConstructorHelpers.h"
+#include "school.h"
 
 ACalculusClassroom::ACalculusClassroom()
 {
@@ -68,6 +72,44 @@ void ACalculusClassroom::BeginLesson()
     IntroIndex = 0;
     Lesson->StartLesson();
     if (IntroLines.Num() == 0) Lesson->FinishIntro();
+
+    UE_LOG(Logschool, Log, TEXT("CAMPUS aula: interface aberta, fase=%d perguntas=%d quadros=%d"),
+        (int32)Lesson->Phase, Lesson->LessonQuestions.Num(), Lesson->bHasBoard ? 1 : 0);
+
+    // Self-test: `-campuslesson` answers the whole lesson without a player, so the log proves
+    // the classroom works with the CSV data. It runs after the interface exists.
+    if (FParse::Param(FCommandLine::Get(), TEXT("campuslesson")))
+    {
+        Lesson->FinishIntro();
+        Lesson->ChooseDifficulty(ECalcDifficulty::Easy);
+        UE_LOG(Logschool, Log, TEXT("CAMPUS aula teste: dificuldade facil, %d perguntas"), Lesson->LessonQuestions.Num());
+
+        int32 Asked = 0;
+        while (Lesson->Phase == ECalcPhase::Question && Asked++ < 10)
+        {
+            const FText Question = Lesson->LessonQuestions[Lesson->QuestionIndex].Question;
+            const bool bAnswered = Lesson->AnswerQuestion(Lesson->CorrectOption);
+            UE_LOG(Logschool, Log, TEXT("CAMPUS aula teste: pergunta %d/%d \"%s\" opcao=%d %s pontos=%d"),
+                Asked, Lesson->LessonQuestions.Num(), *Question.ToString(), Lesson->CorrectOption,
+                bAnswered ? TEXT("certo") : TEXT("errado"), Lesson->Points);
+        }
+
+        // The board comes shuffled; build the order that puts each step back in place.
+        if (Lesson->Phase == ECalcPhase::Board)
+        {
+            TArray<int32> Order;
+            Order.SetNumZeroed(Lesson->BoardShuffle.Num());
+            for (int32 Position = 0; Position < Lesson->BoardShuffle.Num(); ++Position)
+            {
+                Order[Lesson->BoardShuffle[Position]] = Position;
+            }
+            const bool bSolved = Lesson->SubmitBoardOrder(Order);
+            UE_LOG(Logschool, Log, TEXT("CAMPUS aula teste: quadro %s pontos=%d"), bSolved ? TEXT("resolvido") : TEXT("errado"), Lesson->Points);
+        }
+
+        UE_LOG(Logschool, Log, TEXT("CAMPUS aula teste: fim fase=%d pontos=%d acertos=%d/%d nota=%.0f"),
+            (int32)Lesson->Phase, Lesson->Points, Lesson->CorrectAnswers, Lesson->LessonQuestions.Num(), Lesson->FinalGrade);
+    }
 }
 
 void ACalculusClassroom::AdvanceIntro()
@@ -119,6 +161,14 @@ void ACalculusClassroom::LeaveToCampus()
         PC->bShowMouseCursor = false;
     }
     if (Widget) Widget->RemoveFromParent();
+    Widget = nullptr;
+    // This repository has no campus map: when the level does not exist, close the lesson and
+    // give the room back instead of travelling to a package that would fail.
+    if (CampusLevel.IsNone() || !FPackageName::DoesPackageExist(CampusLevel.ToString()))
+    {
+        UE_LOG(Logschool, Log, TEXT("CAMPUS aula: sem mapa %s, fecha a aula e volta para a sala"), *CampusLevel.ToString());
+        return;
+    }
     UGameplayStatics::OpenLevel(this, CampusLevel);
 }
 

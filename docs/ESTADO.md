@@ -28,10 +28,10 @@ Medido em 17/11/2026, `main` em `880f31a`, arvore limpa antes da rodada. A sala 
 | Item | Por que falta | Quem faz |
 | --- | --- | --- |
 | GameMode concreto | **feito 17/11**: `Source/school/Game/CampusGameMode.cpp` monta a sala em `InitGame` | Arcade |
-| Sala em C++ | **parcial 17/11**: piso 40x40 m, 4 paredes, luz movel e PlayerStart; falta bancada, porta e sala de aula | Arcade |
+| Sala em C++ | **parcial 17/11**: piso 40x40 m, 4 paredes, luz movel, PlayerStart virado para +Y e uma mesa de 3,2 m; falta bancada, porta e sala de aula de verdade | Arcade |
 | Entrada | so Enhanced Input, com `UInputAction*` nulos; sem IMC/asset nao anda. O `ADefaultPawn` anda com as teclas do `/Engine/Config/BaseInput.ini` | Arcade |
 | HUD | so existe o widget do circuito; falta HUD em Canvas com titulo/teclas/estado | Arcade |
-| Dados em runtime | **feito 17/11 18:00**: `UCampusData` carrega os 5 CSVs em `UDataTable` no `InitGame`; falta a aula usar essas tabelas (hoje so `CalculusClassroom` le DataTable e ninguem passa as tabelas a ele) | Arcade |
+| Dados em runtime | **feito 17/11 18:00**: `UCampusData` carrega os 5 CSVs em `UDataTable` no `InitGame`; **feito 18:55**: o GameMode nasce `ACalculusClassroom` e passa `Questions`/`Boards` a ele, entao a aula roda com as perguntas do CSV. Autoteste `-campuslesson` respondeu 2/2 perguntas faceis, resolveu o quadro e fechou com nota 100 | Arcade |
 | Config | **feito 17/11**: `Config/DefaultEngine.ini` com `GlobalDefaultGameMode=/Script/school.CampusGameMode` e `/Engine/Maps/Entry`; falta `DefaultInput.ini` se quisermos teclas proprias | Arcade |
 | Build + playtest | compila e abre a sala (17/11 17:40); ninguem jogou ainda | Felipe joga |
 
@@ -42,7 +42,7 @@ Medido em 17/11/2026, `main` em `880f31a`, arvore limpa antes da rodada. A sala 
 | `M_CircuitTint` | pecas brancas, sem cor brilho | sim |
 | `SKM_Manny_Simple`, `MM_Idle` | professor invisivel, sem animacao | sim, aula so texto |
 | Niagara (fogo/spray) | fogo e um cubo vermelho pulsando | sim |
-| `Lvl_Techridge` | botao "Campus" da aula abriria mapa inexistente | sim, apontando para `/Engine/Maps/Entry` |
+| `Lvl_Techridge` | botao "Campus" da aula nao viaja mais para um mapa inexistente: `LeaveToCampus` fecha a aula e devolve o controle na propria sala | sim |
 | DataTables importadas | nenhuma: as 5 tabelas sao montadas dos CSVs em runtime (`UCampusData`), entao nao ha `.uasset` a importar | sim, o log confirma 5 de 5 |
 
 ## Depende de decisao do Felipe
@@ -59,10 +59,10 @@ Medido em 17/11/2026, `main` em `880f31a`, arvore limpa antes da rodada. A sala 
 
 - `/Engine/Maps/Entry` pode ter GameMode proprio no WorldSettings e ignorar o `DefaultEngine.ini`.
 - Se mapa e cubos do `/Engine` entram numa build empacotada.
-- Nesta rodada (18:00) so a leitura dos CSVs foi provada: compilacao `Result: Succeeded` e log da sessao real. Nao houve PIE, teste de automacao, print novo nem aula jogada; os "funciona" de logica continuam leitura de codigo.
+- Nesta rodada (18:55) a aula foi provada em sessao real `-game` com o autoteste `-campuslesson` (2/2 perguntas, quadro resolvido, nota 100) e por print da janela (`D:/Build/evidence/campus-clash-lesson-2026-11-17.png`, tela de introducao). Nao houve clique humano: `E`/mouse na interface e o botao "Voltar ao campus" nao foram exercitados, e a bancada de circuito continua fora da sala.
 
 ## Proximo passo
 
-Arcade entrega as tabelas carregadas a aula (`ACalculusClassroom`/`UCalculusLesson`) e poe a bancada `ACircuitWorkbench` na sala, com HUD em Canvas e `Game/CampusPlayerController` concreto, e compila. Depois Felipe joga e decide os itens 1, 2 e 4. Se o `Entry` tiver GameMode proprio, a saida e `?game=/Script/school.CampusGameMode`, sem tocar em Content.
+Arcade poe a bancada `ACircuitWorkbench` na sala (com as 5 pecas do CSV), liga a aula ao `UStudentProgress` visivel no HUD e escreve o HUD em Canvas com titulo/teclas/nota. Depois Felipe joga e decide os itens 1, 2 e 4. Se o `Entry` tiver GameMode proprio, a saida e `?game=/Script/school.CampusGameMode`, sem tocar em Content.
 
 Nota de execucao: rodar o editor em `-game` pela linha de comando exige os diretorios `Binaries/Win64` dos plugins (`EnhancedInput`, `StateTree`, `GameplayStateTree`, `Niagara`) no `PATH`; sem isso o Windows devolve erro 126 ao carregar `UnrealEditor-school.dll`. Isso nao aparece ao abrir pelo launcher.
