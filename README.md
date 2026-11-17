@@ -36,7 +36,7 @@ To experiment with these modules, use an appropriately licensed Unreal installat
 
 ## Verification
 
-The `school` module compiles against Unreal Engine 5.8 (`schoolEditor Win64 Development`, exit code 0, 2026-11-17) using the `CampusClash.uproject` added for that check; no map, Blueprint or play session exists here, so the game itself was not play-tested. Automated tests in the source still need the full Unreal project context. The Epic-template/file split is listed in [docs/TEMPLATE_BOUNDARY.md](docs/TEMPLATE_BOUNDARY.md). See [verification notes](docs/PORTFOLIO_VALIDATION.md).
+The `school` module compiles against Unreal Engine 5.8 (`schoolEditor Win64 Development`, exit code 0, 2026-11-17) using the `CampusClash.uproject` added for that check. On 2026-11-17 the project gained its first playable session: `Config/DefaultEngine.ini` points at `/Engine/Maps/Entry` with `ACampusGameMode`, which builds a 40 m x 40 m room (floor, four walls, a movable light and a `PlayerStart`) from engine primitives at `InitGame` time. The session runs with `UnrealEditor.exe CampusClash.uproject /Engine/Maps/Entry -game -campusroomshot` (screenshot `Saved/Screenshots`); the log shows `Game class is 'CampusGameMode'` and `CAMPUS sala: 7 atores montados`. There is still no circuit bench or lesson in the room, so the game itself is not play-tested. Automated tests in the source still need the full Unreal project context. The Epic-template/file split is listed in [docs/TEMPLATE_BOUNDARY.md](docs/TEMPLATE_BOUNDARY.md). See [verification notes](docs/PORTFOLIO_VALIDATION.md).
 
 ---
 

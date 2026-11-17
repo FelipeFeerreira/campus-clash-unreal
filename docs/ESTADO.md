@@ -1,11 +1,12 @@
 # Estado do Campus Clash
 
-Medido em 17/11/2026, `main` em `b59e1b1`, arvore limpa. Nada aqui foi construido nem jogado nesta rodada.
+Medido em 17/11/2026, `main` em `bd2ad5e`, arvore limpa antes da rodada. A sala passou a abrir: `ACampusGameMode` + `Config/DefaultEngine.ini` compilam e rodam.
 
 | | Situacao |
 | --- | --- |
-| Codigo que compila | modulo `school` (`UnrealEditor-school.dll`, 17/11 03:02) |
-| Sessao jogavel | **nao existe**: sem mapa, sem `Config/`, sem `Content/` |
+| Codigo que compila | modulo `school` (`UnrealEditor-school.dll`, 17/11 17:39, `Result: Succeeded`) |
+| Sessao jogavel | **parcial**: `/Engine/Maps/Entry` + `ACampusGameMode` montam piso, 4 paredes, luz e PlayerStart; o pawn e o `ADefaultPawn` do motor. Sem bancada, sem aula, sem HUD de texto |
+| Prova em tela | `D:/Build/evidence/campus-clash-room-2026-11-17.png` (HighResShot do proprio motor), log `Saved/Logs/CampusClash.log`: `Game class is 'CampusGameMode'` e `CAMPUS sala: 7 atores montados` |
 | Plano para ficar jogavel | [PLANO-FUNCIONAL.md](PLANO-FUNCIONAL.md) |
 
 ## Funciona (logica pronta, sem asset)
@@ -25,13 +26,13 @@ Medido em 17/11/2026, `main` em `b59e1b1`, arvore limpa. Nada aqui foi construid
 
 | Item | Por que falta | Quem faz |
 | --- | --- | --- |
-| GameMode concreto | `AschoolGameMode`, `AschoolCharacter` e `AschoolPlayerController` sao `abstract` | Arcade |
-| Sala em C++ | nao existe mapa; precisa de piso, paredes, luz, PlayerStart, bancada e sala de aula | Arcade |
-| Entrada | so Enhanced Input, com `UInputAction*` nulos; sem IMC/asset nao anda | Arcade |
+| GameMode concreto | **feito 17/11**: `Source/school/Game/CampusGameMode.cpp` monta a sala em `InitGame` | Arcade |
+| Sala em C++ | **parcial 17/11**: piso 40x40 m, 4 paredes, luz movel e PlayerStart; falta bancada, porta e sala de aula | Arcade |
+| Entrada | so Enhanced Input, com `UInputAction*` nulos; sem IMC/asset nao anda. O `ADefaultPawn` anda com as teclas do `/Engine/Config/BaseInput.ini` | Arcade |
 | HUD | so existe o widget do circuito; falta HUD em Canvas com titulo/teclas/estado | Arcade |
 | Dados em runtime | `CalculusClassroom` so le DataTable; nao ha `.uasset` | Arcade (CSV -> `UDataTable` em runtime) |
-| Config | nao existe `Config/DefaultEngine.ini` (GameMode + `/Engine/Maps/Entry`) nem `DefaultInput.ini` | Arcade (eu nao edito `Config/`) |
-| Build + playtest | nenhum desde 17/11 03:02 | Arcade compila, Felipe joga |
+| Config | **feito 17/11**: `Config/DefaultEngine.ini` com `GlobalDefaultGameMode=/Script/school.CampusGameMode` e `/Engine/Maps/Entry`; falta `DefaultInput.ini` se quisermos teclas proprias | Arcade |
+| Build + playtest | compila e abre a sala (17/11 17:40); ninguem jogou ainda | Felipe joga |
 
 ## Bloqueado / limitado por asset ausente
 
@@ -62,4 +63,6 @@ Medido em 17/11/2026, `main` em `b59e1b1`, arvore limpa. Nada aqui foi construid
 
 ## Proximo passo
 
-Arcade cria `Game/CampusData`, `Game/CampusGameMode`, `Game/CampusCharacter`, `Game/CampusPlayerController`, `Game/CampusHUD` e os dois `.ini`, compila e abre a sala. Depois Felipe joga e decide os itens 1, 2 e 4. Se o `Entry` tiver GameMode proprio, a saida e `?game=/Script/school.CampusGameMode`, sem tocar em Content.
+Arcade cria `Game/CampusData` (CSV -> `UDataTable` em runtime), `Game/CampusCharacter`, `Game/CampusPlayerController` e `Game/CampusHUD`, poe a bancada `ACircuitWorkbench` e a `ACalculusClassroom` na sala e compila. Depois Felipe joga e decide os itens 1, 2 e 4. Se o `Entry` tiver GameMode proprio, a saida e `?game=/Script/school.CampusGameMode`, sem tocar em Content.
+
+Nota de execucao: rodar o editor em `-game` pela linha de comando exige os diretorios `Binaries/Win64` dos plugins (`EnhancedInput`, `StateTree`, `GameplayStateTree`, `Niagara`) no `PATH`; sem isso o Windows devolve erro 126 ao carregar `UnrealEditor-school.dll`. Isso nao aparece ao abrir pelo launcher.

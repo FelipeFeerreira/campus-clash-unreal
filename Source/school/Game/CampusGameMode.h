@@ -1,0 +1,36 @@
+// Copyright Epic Games, Inc. All Rights Reserved.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/GameModeBase.h"
+#include "CampusGameMode.generated.h"
+
+class AStaticMeshActor;
+
+/**
+ *  Concrete entry point for the C++-only room.
+ *
+ *  There is no map, Blueprint or Content in this repository, so the room is built from
+ *  /Engine primitives at InitGame time: a floor, four walls, a light and a PlayerStart.
+ *  Everything else (circuit bench, calculus classroom) is added by later steps.
+ */
+UCLASS()
+class ACampusGameMode : public AGameModeBase
+{
+	GENERATED_BODY()
+
+public:
+	ACampusGameMode();
+
+	/** Builds the room before the pawn is spawned (InitGame runs before BeginPlay). */
+	virtual void InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage) override;
+
+	/** Room size in Unreal units (cm). 40 m x 40 m, walls 3 m high. */
+	static constexpr float RoomHalfSize = 2000.f;
+	static constexpr float WallHeight = 300.f;
+
+private:
+	/** Spawns one cube from /Engine/BasicShapes, scaled in cm. */
+	AStaticMeshActor* SpawnCube(const FVector& Location, const FVector& SizeCm);
+};
