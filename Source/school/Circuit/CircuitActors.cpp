@@ -27,7 +27,33 @@ namespace
     void Tint(UStaticMeshComponent* Mesh, FLinearColor Color, float Glow = 0.f)
     {
         UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/CampusClash/Circuit/Materials/M_CircuitTint.M_CircuitTint"));
-        if (Base) Mesh->SetMaterial(0, Base);
+        if (!Base)
+        {
+            // The tint material is not in the repo. A cube spawned from /Engine/BasicShapes falls back to
+            // WorldGridMaterial, which has no Color parameter, so every tint was silently dropped and the
+            // bench read as a black silhouette. BasicShapeMaterial is the lit material the primitives are
+            // meant to wear and it does expose Color.
+            Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+        }
+        if (Base)
+        {
+            Mesh->SetMaterial(0, Base);
+        }
+        else
+        {
+            // The tint material is not in the repo, so the cube keeps its own lit material and the
+            // near-black palette reads as a silhouette under the single dim room light. Lift the
+            // palette until each piece is readable, keeping the hue.
+            const float Brightest = FMath::Max3(Color.R, Color.G, Color.B);
+            if (Brightest > KINDA_SMALL_NUMBER)
+            {
+                const float Scale = FMath::Max(0.85f, Brightest) / Brightest;
+                Color = FLinearColor(
+                    FMath::Clamp(Color.R * Scale, 0.25f, 1.f),
+                    FMath::Clamp(Color.G * Scale, 0.25f, 1.f),
+                    FMath::Clamp(Color.B * Scale, 0.25f, 1.f));
+            }
+        }
         if (auto* Material = Mesh->CreateAndSetMaterialInstanceDynamic(0))
         {
             Material->SetVectorParameterValue(TEXT("Color"), Color);
@@ -288,6 +314,14 @@ ACircuitWorkbench::ACircuitWorkbench()
     Label = AddLabel(this, TEXT("WorkbenchLabel"), RootComponent);
     Label->SetRelativeLocation(FVector(0,-45,130));
     Label->SetText(FText::FromString(TEXT("CIRCUITOS I - BANCADA [E]")));
+    BenchLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("BenchLight"));
+    BenchLight->SetupAttachment(RootComponent);
+    BenchLight->SetRelativeLocation(FVector(0, 0, 210));
+    BenchLight->SetMobility(EComponentMobility::Movable);
+    BenchLight->SetIntensity(12000.f);
+    BenchLight->SetAttenuationRadius(750.f);
+    BenchLight->SetLightColor(FLinearColor(1.f, .92f, .78f));
+    BenchLight->SetCastShadows(false);
     Circuit = CreateDefaultSubobject<UCircuitManager>(TEXT("CircuitManager"));
 }
 
@@ -296,7 +330,7 @@ void ACircuitWorkbench::BeginPlay() { Super::BeginPlay(); InitializeLesson(); }
 void ACircuitWorkbench::InitializeLesson()
 {
     if (!Components.IsEmpty()) return;
-    Tint(BenchMesh, FLinearColor(.035,.075,.1));
+    Tint(BenchMesh, FLinearColor(.18,.24,.32));
     TArray<FCircuitComponentData> Catalog;
     if (ComponentCatalog && ComponentCatalog->GetRowStruct() == FCircuitComponentData::StaticStruct())
     {
