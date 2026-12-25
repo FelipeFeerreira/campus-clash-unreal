@@ -316,10 +316,13 @@ ACircuitWorkbench::ACircuitWorkbench()
     Label->SetText(FText::FromString(TEXT("CIRCUITOS I - BANCADA [E]")));
     BenchLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("BenchLight"));
     BenchLight->SetupAttachment(RootComponent);
-    BenchLight->SetRelativeLocation(FVector(0, 0, 210));
+    // The lamp hangs over the front lip, not straight above the middle: the player walks up from -Y and
+    // the front face is the one the single directional light never reaches, so the bench read as a black
+    // slab even after it was tinted. From here the front and the top both take light.
+    BenchLight->SetRelativeLocation(FVector(0, -150, 140));
     BenchLight->SetMobility(EComponentMobility::Movable);
     BenchLight->SetIntensity(12000.f);
-    BenchLight->SetAttenuationRadius(750.f);
+    BenchLight->SetAttenuationRadius(900.f);
     BenchLight->SetLightColor(FLinearColor(1.f, .92f, .78f));
     BenchLight->SetCastShadows(false);
     Circuit = CreateDefaultSubobject<UCircuitManager>(TEXT("CircuitManager"));
